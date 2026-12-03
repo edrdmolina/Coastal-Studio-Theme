@@ -1,3 +1,12 @@
+/*
+ * ------------------------------------------------------------
+ * IMPORTANT: The contents of this file are auto-generated.
+ *
+ * This file may be updated by the Shopify admin theme editor
+ * or related systems. Please exercise caution as any changes
+ * made to this file may be overwritten.
+ * ------------------------------------------------------------
+ */
 {
   "sections": {
     "main": {
@@ -46,12 +55,13 @@
             "sat_close": "18:00",
             "sun_open": "closed",
             "sun_close": "18:00",
-            "date_hours": "2026-12-05 = 10:00-15:00",
+            "date_hours": "2026-12-05 = 10:00-16:00",
             "slot_minutes": 15,
             "variant_lengths": "",
             "start_every": "15",
             "buffer_minutes": 0,
             "days_ahead": 30,
+            "notice_days": 0,
             "notice_hours": 1,
             "calendar_id": "c_74d6842f1d4475f8eeeeb427aaf20df3f81e8b4c6fa40f1641557e716255e2e4@group.calendar.google.com"
           }
@@ -73,7 +83,8 @@
           "settings": {
             "heading": "A little holiday nostalgia",
             "icon": "snowflake",
-            "content": "<p>Whether you're coming with your partner, family, friends, or just yourself, this is a fun way to capture the holiday season.</p><p>We'll take care of the photography, film developing, and printing so you can enjoy your photos both digitally and in print.</p>"
+            "content": "<p>Whether you're coming with your partner, family, friends, or just yourself, this is a fun way to capture the holiday season.</p><p>We'll take care of the photography, film developing, and printing so you can enjoy your photos both digitally and in print.</p>",
+            "page": ""
           }
         },
         "ready": {
@@ -81,7 +92,8 @@
           "settings": {
             "heading": "When will my photos be ready?",
             "icon": "stopwatch",
-            "content": "<p>Your online gallery will be ready by Wednesday, December 9. Choose your six favorites from the gallery for printing.</p><p>Your 4×6 prints will be ready for pickup within 3 business days of making your final selections.</p>"
+            "content": "<p>Your online gallery will be ready by Wednesday, December 9. Choose your six favorites from the gallery for printing.</p><p>Your 4×6 prints will be ready for pickup within 3 business days of making your final selections.</p>",
+            "page": ""
           }
         },
         "more_time": {
@@ -89,7 +101,8 @@
           "settings": {
             "heading": "Need more time?",
             "icon": "question_mark",
-            "content": "<p>Each session is 15 minutes long. If you're bringing a larger group or have more photos in mind, book multiple back-to-back sessions: pick a time, add it to your cart, then come back and add the next one.</p>"
+            "content": "<p>Each session is 15 minutes long. If you're bringing a larger group or have more photos in mind, book multiple back-to-back sessions: pick a time, add it to your cart, then come back and add the next one.</p>",
+            "page": ""
           }
         },
         "location": {
@@ -97,7 +110,8 @@
           "settings": {
             "heading": "Where",
             "icon": "map_pin",
-            "content": "<p>Coastal Film Lab<br>1704 N Nebraska Ave<br>Tampa, FL 33602</p>"
+            "content": "<p>Coastal Film Lab<br>1704 N Nebraska Ave<br>Tampa, FL 33602</p>",
+            "page": ""
           }
         },
         "share": {
