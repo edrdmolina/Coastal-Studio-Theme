@@ -7,7 +7,9 @@
 */
 if (!customElements.get('appointment-picker')) {
   const LOCALE = 'en-US';
-  const FETCH_TIMEOUT_MS = 8000;
+  // A cold Apps Script answer can take several seconds; the fallback shows
+  // every time, so wait a good while before using it.
+  const FETCH_TIMEOUT_MS = 20000;
   const FALLBACK_MESSAGE =
     "We couldn't check live availability, so a time you pick may already be taken. If it is, we'll be in touch to find another.";
 
@@ -94,6 +96,7 @@ if (!customElements.get('appointment-picker')) {
         this.querySelectorAll('[data-prop]').forEach((input) => (this.inputs[input.dataset.prop] = input));
         this.form = document.getElementById(this.dataset.formId);
 
+        this.notice = this.takenNotice();
         this.status = 'loading';
         this.selectedDay = null;
         this.selectedSlot = null;
@@ -106,7 +109,33 @@ if (!customElements.get('appointment-picker')) {
         this.lockButton();
         this.guardForm();
         this.watchVariant();
-        this.whenNearViewport(() => this.loadAvailability());
+        // Ask straight away: the picker is the point of these pages.
+        this.loadAvailability();
+        if (this.notice) {
+          this.showMessage(this.notice);
+          this.scrollIntoView({ block: 'center' });
+        }
+      }
+
+      // assets/booking-checkout-guard.js sends customers back here when the
+      // time in their cart was taken before they checked out. Say why once,
+      // then drop the parameters so a reload doesn't repeat it.
+      takenNotice() {
+        const params = new URLSearchParams(window.location.search);
+        const label = params.get('appointment_taken');
+        if (!label) return '';
+        const reason = params.get('appointment_reason');
+        const removed = params.get('appointment_removed') === '1';
+        ['appointment_taken', 'appointment_reason', 'appointment_removed'].forEach((key) => params.delete(key));
+        const query = params.toString();
+        try {
+          window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+        } catch (error) {
+          // Not worth failing over.
+        }
+        const what = reason === 'past' ? `${label} has already passed` : `Sorry, ${label} was just booked by someone else`;
+        const cart = removed ? ', so we took it out of your cart' : ', so please remove it from your cart';
+        return `${what}${cart}. Please pick another time.`;
       }
 
       // Length for the chosen option, from "Lengths by product or option".
@@ -192,19 +221,6 @@ if (!customElements.get('appointment-picker')) {
         return out;
       }
 
-      whenNearViewport(callback) {
-        if (!('IntersectionObserver' in window)) return callback();
-        const observer = new IntersectionObserver(
-          (entries) => {
-            if (!entries.some((entry) => entry.isIntersecting)) return;
-            observer.disconnect();
-            callback();
-          },
-          { rootMargin: '400px 0px' }
-        );
-        observer.observe(this);
-      }
-
       async loadAvailability() {
         const { scriptUrl, calendarId, daysAhead } = this.config;
         if (!scriptUrl || !calendarId) return this.setStatus('fallback');
@@ -252,7 +268,7 @@ if (!customElements.get('appointment-picker')) {
 
       setStatus(status) {
         this.status = status;
-        this.showMessage(status === 'fallback' ? FALLBACK_MESSAGE : '');
+        this.showMessage(status === 'fallback' ? FALLBACK_MESSAGE : this.notice);
 
         if (this.selectedSlot && this.selectedSlot.busy) this.selectSlot(null);
         this.renderDays();
@@ -353,6 +369,7 @@ if (!customElements.get('appointment-picker')) {
           this.setInput('end', zone.iso(slot.end));
           this.setInput('calendar', this.config.calendarId || '');
           this.summaryEl.textContent = `${zone.dayFormat.format(slot.start)} at ${time}`;
+          this.notice = '';
           if (this.status !== 'fallback') this.showMessage('');
         } else {
           Object.keys(this.inputs).forEach((key) => this.setInput(key, null));

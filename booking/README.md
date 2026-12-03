@@ -154,7 +154,7 @@ Either change affects the live store straight away: until the new theme is publi
    - the customer email got a Google Calendar invite
    - the order in Shopify shows the Appointment line
    - Flow → the workflow → **Recent runs** shows a successful run
-6. Reload the product page: the time you booked no longer appears (allow up to 2 minutes, as busy times are cached briefly).
+6. Reload the product page: the time you booked no longer appears. Paid bookings block their time straight away; events you add or move by hand in Google Calendar show on the site within about 5 minutes.
 7. Optional: book the same time again to see the ⚠ DOUBLE-BOOKED event and the email. Delete both test events afterwards.
 
 ### 8. Go live, then switch off BookEasy
@@ -170,6 +170,10 @@ Studio products use the **book-studio** product template. Add an Appointment pic
 
 Paste the new code, **Save**, then **Deploy → Manage deployments** → pencil icon → **Version: New version** → **Deploy**. The URL stays the same, so the theme and Flow need no changes.
 
+If the new code adds a permission or a trigger (the busy-time warm-up added in December 2026 does both), also pick **setup** in the function menu at the top and click **Run** once, approving the permission prompt. Afterwards **Triggers** (alarm-clock icon) should list `warmBusyTimes`, every 5 minutes.
+
+**How availability stays fast:** reading busy times straight from Google Calendar takes 8+ seconds, longer than the product page waits. So the script keeps each booking calendar's busy times for the next ~2 months in its cache, re-reads them every 5 minutes (the `warmBusyTimes` trigger), and adds each paid booking the moment Flow sends it. The first page view after a fresh deploy can still be slow; after that, answers come from the cache.
+
 Optional script properties (**Project Settings → Script properties**):
 
 - `OWNER_EMAIL`: where double-booking and error emails go (default: the script's account)
@@ -179,7 +183,7 @@ Optional script properties (**Project Settings → Script properties**):
 
 | What you see | Likely cause |
 | --- | --- |
-| Picker says it "couldn't check live availability" | Theme setting URL is blank or wrong; deployment access isn't **Anyone**; or the Calendar ID isn't owned by the script's account. Try the Quick check URL. |
+| Picker says it "couldn't check live availability" | Theme setting URL is blank or wrong; deployment access isn't **Anyone**; the Calendar ID isn't owned by the script's account; or the `warmBusyTimes` trigger is missing, so answers are slow (run **setup** once). Try the Quick check URL. |
 | Take-5 vanishes from the cart | BookEasy still lists Take-5 (step 6). |
 | Paid, but no calendar event | Flow → Recent runs for errors; Apps Script → **Executions** for script errors. A wrong token shows as "Rejected a POST" there. If an event can't be created, the script emails you the order to add by hand. |
 | Event on your main calendar instead of the booking one | The block's Calendar ID was blank when the customer booked, or names a calendar this account doesn't own. |

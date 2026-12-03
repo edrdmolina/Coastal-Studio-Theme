@@ -23,8 +23,15 @@
 
 // The bit after /store/ in admin.shopify.com links to this shop.
 var ADMIN_STORE_HANDLE = 'd61956-2';
-var BUSY_CACHE_SECONDS = 120;
 var MAX_RANGE_DAYS = 100;
+// Busy times are read once per calendar for this whole window and kept warm:
+// a 5-minute trigger (made by setup()) and every paid booking refresh it. An
+// uncached read takes 8+ seconds, longer than visitors will wait, so the page
+// should almost never hit one.
+var WINDOW_PAST_DAYS = 1;
+var WINDOW_DAYS = 62;
+var BUSY_CACHE_SECONDS = 20 * 60;
+var WARM_EVERY_MINUTES = 5;
 var DOUBLE_BOOKED_PREFIX = '⚠ DOUBLE-BOOKED – ';
 
 /* ---------- Availability (called by the product page) ---------- */
@@ -42,23 +49,19 @@ function doGet(e) {
       return json_({ ok: false, error: 'range_too_long' });
     }
 
-    var cache = CacheService.getScriptCache();
-    var cacheKey = 'busy:' + hash_(calendarId + '|' + start.toISOString() + '|' + end.toISOString());
-    var cached = cache.get(cacheKey);
-    if (cached) return json_(JSON.parse(cached));
+    var kept = busyWindow_(calendarId);
+    if (!kept) return json_({ ok: false, error: 'calendar_not_allowed' });
 
-    var calendar = allowedCalendar_(calendarId);
-    if (!calendar) return json_({ ok: false, error: 'calendar_not_allowed' });
-
-    var busy = calendar
-      .getEvents(start, end)
-      .filter(blocksTime_)
-      .map(function (event) {
-        return [event.getStartTime().getTime(), event.getEndTime().getTime()];
-      });
-    var result = { ok: true, busy: busy };
-    cache.put(cacheKey, JSON.stringify(result), BUSY_CACHE_SECONDS);
-    return json_(result);
+    var from = start.getTime();
+    var to = end.getTime();
+    var busy;
+    if (from >= kept.start && to <= kept.end) {
+      busy = kept.busy.filter(function (range) { return range[0] < to && range[1] > from; });
+    } else {
+      // Outside the kept window (rare): read just this range.
+      busy = readBusy_(allowedCalendar_(calendarId), start, end);
+    }
+    return json_({ ok: true, busy: busy });
   } catch (error) {
     console.error(error);
     return json_({ ok: false, error: 'server_error' });
@@ -172,6 +175,11 @@ function bookLineItem_(order, lineItem) {
   event.setTag('shopifyKey', key);
   event.setTag('shopifyOrder', String(order.orderId));
   properties.setProperty('done:' + key, event.getId());
+  try {
+    addBusy_(calendar.getId(), start, end);
+  } catch (error) {
+    console.error('Could not add the booking to the cached busy times', error);
+  }
 
   if (clashes.length) {
     notifyOwner_(
@@ -203,8 +211,90 @@ function setup() {
     return calendar.getName() + ': ' + calendar.getId();
   });
   MailApp.getRemainingDailyQuota();
+  installWarmTrigger_();
+  warmBusyTimes();
   console.log('FLOW_TOKEN (paste into the Flow secret): ' + token);
   console.log('Calendars this account owns (paste one ID into the theme editor):\n' + owned.join('\n'));
+}
+
+/* ---------- Busy-time cache ---------- */
+
+/**
+ * Run by a time trigger every few minutes (setup() installs it). Re-reads the
+ * busy times of every calendar a product page has asked about, so visitors
+ * get an instant answer and staff edits show within a few minutes.
+ */
+function warmBusyTimes() {
+  warmCalendarIds_().forEach(function (calendarId) {
+    try {
+      var calendar = allowedCalendar_(calendarId);
+      if (calendar) refreshBusy_(calendar);
+    } catch (error) {
+      console.error('Could not warm busy times for ' + calendarId, error);
+    }
+  });
+}
+
+function installWarmTrigger_() {
+  var exists = ScriptApp.getProjectTriggers().some(function (trigger) {
+    return trigger.getHandlerFunction() === 'warmBusyTimes';
+  });
+  if (!exists) ScriptApp.newTrigger('warmBusyTimes').timeBased().everyMinutes(WARM_EVERY_MINUTES).create();
+}
+
+// The kept busy window for one calendar: from cache, or read now (slow) and
+// cached. Null when this script may not read the calendar.
+function busyWindow_(calendarId) {
+  var cached = CacheService.getScriptCache().get(busyKey_(calendarId));
+  if (cached) return JSON.parse(cached);
+  var calendar = allowedCalendar_(calendarId);
+  if (!calendar) return null;
+  rememberCalendar_(calendarId);
+  return refreshBusy_(calendar);
+}
+
+function refreshBusy_(calendar) {
+  var now = Date.now();
+  var start = new Date(now - WINDOW_PAST_DAYS * 86400000);
+  var end = new Date(now + WINDOW_DAYS * 86400000);
+  var kept = { start: start.getTime(), end: end.getTime(), busy: readBusy_(calendar, start, end) };
+  CacheService.getScriptCache().put(busyKey_(calendar.getId()), JSON.stringify(kept), BUSY_CACHE_SECONDS);
+  return kept;
+}
+
+// A new paid booking blocks its time at once, without re-reading the calendar.
+function addBusy_(calendarId, start, end) {
+  var cache = CacheService.getScriptCache();
+  var cached = cache.get(busyKey_(calendarId));
+  if (!cached) return;
+  var kept = JSON.parse(cached);
+  kept.busy.push([start.getTime(), end.getTime()]);
+  cache.put(busyKey_(calendarId), JSON.stringify(kept), BUSY_CACHE_SECONDS);
+}
+
+function readBusy_(calendar, start, end) {
+  return calendar
+    .getEvents(start, end)
+    .filter(blocksTime_)
+    .map(function (event) {
+      return [event.getStartTime().getTime(), event.getEndTime().getTime()];
+    });
+}
+
+function busyKey_(calendarId) {
+  return 'busy:' + hash_(calendarId);
+}
+
+function warmCalendarIds_() {
+  var saved = PropertiesService.getScriptProperties().getProperty('WARM_CALENDAR_IDS') || '';
+  return saved.split(',').map(function (id) { return id.trim(); }).filter(Boolean);
+}
+
+function rememberCalendar_(calendarId) {
+  var ids = warmCalendarIds_();
+  if (ids.indexOf(calendarId) !== -1) return;
+  ids.push(calendarId);
+  PropertiesService.getScriptProperties().setProperty('WARM_CALENDAR_IDS', ids.join(','));
 }
 
 /* ---------- Helpers ---------- */

@@ -33,6 +33,15 @@
     <script src="{{ 'constants.js' | asset_url }}" defer="defer"></script>
     <script src="{{ 'pubsub.js' | asset_url }}" defer="defer"></script>
     <script src="{{ 'global.js' | asset_url }}" defer="defer"></script>
+    {%- comment -%} Re-checks booked appointment times before checkout. {%- endcomment -%}
+    {%- assign booking_script_url = settings.booking_script_url | strip -%}
+    {%- if booking_script_url != blank -%}
+      <script
+        src="{{ 'booking-checkout-guard.js' | asset_url }}"
+        data-booking-url="{{ booking_script_url | escape }}"
+        defer="defer"
+      ></script>
+    {%- endif -%}
     {%- if settings.animations_reveal_on_scroll -%}
       <script src="{{ 'animations.js' | asset_url }}" defer="defer"></script>
     {%- endif -%}

@@ -103,7 +103,21 @@
                 </button>
               </div>
 
-              {%- if additional_checkout_buttons -%}
+              {%- comment -%}
+                Express checkout skips the theme's checkout button, and with it
+                assets/booking-checkout-guard.js, which re-checks booked times.
+                So carts holding an appointment only get the normal button.
+              {%- endcomment -%}
+              {%- liquid
+                assign cart_has_appointment = false
+                for item in cart.items
+                  if item.properties._appointment_start != blank
+                    assign cart_has_appointment = true
+                    break
+                  endif
+                endfor
+              -%}
+              {%- if additional_checkout_buttons and cart_has_appointment == false -%}
                 <div class="cart__dynamic-checkout-buttons additional-checkout-buttons">
                   {{ content_for_additional_checkout_buttons }}
                 </div>
