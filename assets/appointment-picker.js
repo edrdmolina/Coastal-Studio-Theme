@@ -226,8 +226,9 @@ if (!customElements.get('appointment-picker')) {
         if (!scriptUrl || !calendarId) return this.setStatus('fallback');
 
         // The whole booking window, so a change of option needs no new request.
-        // Whole hours, so visitors share the script's short cache.
-        const start = Math.floor(Date.now() / 3600000) * 3600000 - 86400000;
+        // From an hour ago: the script keeps busy times from a day back, and a
+        // request reaching earlier than that skips its cache (8+ seconds).
+        const start = Date.now() - 3600000;
         const url = new URL(scriptUrl);
         url.searchParams.set('calendar', calendarId);
         url.searchParams.set('start', new Date(start).toISOString());

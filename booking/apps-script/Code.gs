@@ -55,7 +55,9 @@ function doGet(e) {
     var from = start.getTime();
     var to = end.getTime();
     var busy;
-    if (from >= kept.start && to <= kept.end) {
+    // Times before the kept window are past and can't be booked, so a range
+    // starting earlier is still answered from it.
+    if (to <= kept.end) {
       busy = kept.busy.filter(function (range) { return range[0] < to && range[1] > from; });
     } else {
       // Outside the kept window (rare): read just this range.
